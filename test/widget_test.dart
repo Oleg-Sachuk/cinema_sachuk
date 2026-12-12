@@ -1,30 +1,87 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:cinema_sachuk/main.dart';
+import 'package:cinema_sachuk/state/app_state.dart';
+
+GoRouter routerOf(WidgetTester tester) {
+  return GoRouter.of(tester.element(find.byType(Scaffold).first));
+}
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  setUp(() {
+    auth.logout();
+  });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  testWidgets('starts on movies tab', (tester) async {
+    await tester.pumpWidget(const CinemaApp());
+    await tester.pumpAndSettle();
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    expect(find.text('Афіша'), findsWidgets);
+  });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  testWidgets('unknown address shows error screen', (tester) async {
+    await tester.pumpWidget(const CinemaApp());
+    await tester.pumpAndSettle();
+
+    routerOf(tester).go('/abc');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Сторінку не знайдено'), findsOneWidget);
+  });
+
+  testWidgets('guest goes to login and comes back', (tester) async {
+    await tester.pumpWidget(const CinemaApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Мої квитки'));
+    await tester.pumpAndSettle();
+    expect(find.text('Увійти як глядач'), findsOneWidget);
+
+    await tester.tap(find.text('Увійти як глядач'));
+    await tester.pumpAndSettle();
+    expect(find.text('Квитків поки немає'), findsOneWidget);
+  });
+
+  testWidgets('user cannot open admin', (tester) async {
+    auth.login('Олег');
+    await tester.pumpWidget(const CinemaApp());
+    await tester.pumpAndSettle();
+
+    routerOf(tester).go('/admin');
+    await tester.pumpAndSettle();
+    expect(find.text('Адмін-панель'), findsNothing);
+
+    auth.login('Адмін', isAdmin: true);
+    routerOf(tester).go('/admin');
+    await tester.pumpAndSettle();
+    expect(find.text('Адмін-панель'), findsOneWidget);
+  });
+
+  testWidgets('movie opens by path parameter', (tester) async {
+    await tester.pumpWidget(const CinemaApp());
+    await tester.pumpAndSettle();
+
+    routerOf(tester).go('/movies/m3');
+    await tester.pumpAndSettle();
+    expect(find.text('Зоряний десант'), findsWidgets);
+  });
+
+  testWidgets('tabs keep their state after login', (tester) async {
+    await tester.pumpWidget(const CinemaApp());
+    await tester.pumpAndSettle();
+
+    routerOf(tester).go('/movies/m3');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Мої квитки'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Увійти як глядач'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Афіша'));
+    await tester.pumpAndSettle();
+    expect(find.text('Зоряний десант'), findsWidgets);
   });
 }
